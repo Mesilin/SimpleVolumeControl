@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!--
-    Microsoft ResX Schema 
+    Microsoft ResX Schema
 
     Version 2.0
 
@@ -48,7 +48,7 @@
     value   : The object must be serialized with
             : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
             : and then encoded with base64 encoding.
-    
+
     mimetype: application/x-microsoft.net.object.soap.base64
     value   : The object must be serialized with
             : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
@@ -418,6 +418,15 @@
   <metadata name="contextMenuStrip1.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>130, 17</value>
   </metadata>
+  <data name="contextMenuStrip1.Size" type="System.Drawing.Size, System.Drawing">
+    <value>135, 48</value>
+  </data>
+  <data name="&gt;&gt;contextMenuStrip1.Name" xml:space="preserve">
+    <value>contextMenuStrip1</value>
+  </data>
+  <data name="&gt;&gt;contextMenuStrip1.Type" xml:space="preserve">
+    <value>System.Windows.Forms.ContextMenuStrip, System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
   <data name="showToolStripMenuItem.Size" type="System.Drawing.Size, System.Drawing">
     <value>134, 22</value>
   </data>
@@ -430,20 +439,11 @@
   <data name="exitToolStripMenuItem.Text" xml:space="preserve">
     <value>Выход</value>
   </data>
-  <data name="contextMenuStrip1.Size" type="System.Drawing.Size, System.Drawing">
-    <value>135, 48</value>
-  </data>
-  <data name="&gt;&gt;contextMenuStrip1.Name" xml:space="preserve">
-    <value>contextMenuStrip1</value>
-  </data>
-  <data name="&gt;&gt;contextMenuStrip1.Type" xml:space="preserve">
-    <value>System.Windows.Forms.ContextMenuStrip, System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
-  </data>
   <data name="AutoRunCheckBox.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="AutoRunCheckBox.Location" type="System.Drawing.Point, System.Drawing">
-    <value>7, 134</value>
+    <value>12, 187</value>
   </data>
   <data name="AutoRunCheckBox.Size" type="System.Drawing.Size, System.Drawing">
     <value>195, 19</value>
@@ -464,10 +464,10 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;AutoRunCheckBox.ZOrder" xml:space="preserve">
-    <value>8</value>
+    <value>7</value>
   </data>
   <data name="SaveButton.Location" type="System.Drawing.Point, System.Drawing">
-    <value>268, 220</value>
+    <value>268, 237</value>
   </data>
   <data name="SaveButton.Size" type="System.Drawing.Size, System.Drawing">
     <value>75, 23</value>
@@ -488,10 +488,10 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;SaveButton.ZOrder" xml:space="preserve">
-    <value>7</value>
+    <value>6</value>
   </data>
   <data name="CancelButton_.Location" type="System.Drawing.Point, System.Drawing">
-    <value>349, 220</value>
+    <value>361, 237</value>
   </data>
   <data name="CancelButton_.Size" type="System.Drawing.Size, System.Drawing">
     <value>75, 23</value>
@@ -512,27 +512,31 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;CancelButton_.ZOrder" xml:space="preserve">
-    <value>6</value>
+    <value>5</value>
   </data>
   <data name="textBox1.Location" type="System.Drawing.Point, System.Drawing">
-    <value>12, 38</value>
+    <value>12, 36</value>
   </data>
   <data name="textBox1.Multiline" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="textBox1.Size" type="System.Drawing.Size, System.Drawing">
-    <value>412, 90</value>
+    <value>452, 145</value>
   </data>
   <data name="textBox1.TabIndex" type="System.Int32, mscorlib">
     <value>7</value>
   </data>
   <data name="textBox1.Text" xml:space="preserve">
     <value>CapsLock + Колесо мыши: регулировка громкости;
-CapsLock + Левая кнопка мыши: Следующий трек;
-CapsLock + нажатие на колесо мыши: pause\play;
-Стрелка влево + Стрелка вправо: Следующий трек;
-Стрелка вправо + Стрелка влево: Предыдущий трек;
-Стрелка вниз + Стрелка вверх: pause\play.</value>
+
+Стрелка влево + Стрелка вправо (сочетание): Следующий трек;
+Стрелка вправо + Стрелка влево (сочетание): Предыдущий трек;
+Стрелка вниз + Стрелка вверх (сочетание): pause\play.
+
+Стрелка влево -&gt; Стрелка вправо (последовательность): Следующий трек;
+Стрелка вправо -&gt; Стрелка влево (последовательность): Предыдущий трек;
+Стрелка вниз -&gt; Стрелка вверх (последовательность): pause\play.
+</value>
   </data>
   <data name="&gt;&gt;textBox1.Name" xml:space="preserve">
     <value>textBox1</value>
@@ -544,13 +548,13 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;textBox1.ZOrder" xml:space="preserve">
-    <value>5</value>
+    <value>4</value>
   </data>
   <data name="label1.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="label1.Location" type="System.Drawing.Point, System.Drawing">
-    <value>7, 203</value>
+    <value>7, 245</value>
   </data>
   <data name="label1.Size" type="System.Drawing.Size, System.Drawing">
     <value>87, 15</value>
@@ -571,13 +575,13 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;label1.ZOrder" xml:space="preserve">
-    <value>4</value>
+    <value>3</value>
   </data>
   <data name="IsAlternativeVolumeControlCheckBox.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="IsAlternativeVolumeControlCheckBox.Location" type="System.Drawing.Point, System.Drawing">
-    <value>7, 159</value>
+    <value>12, 212</value>
   </data>
   <data name="IsAlternativeVolumeControlCheckBox.Size" type="System.Drawing.Size, System.Drawing">
     <value>301, 19</value>
@@ -586,7 +590,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>9</value>
   </data>
   <data name="IsAlternativeVolumeControlCheckBox.Text" xml:space="preserve">
-    <value>Альтернативный способ управленяи громкостью</value>
+    <value>Альтернативный способ управления громкостью</value>
   </data>
   <data name="&gt;&gt;IsAlternativeVolumeControlCheckBox.Name" xml:space="preserve">
     <value>IsAlternativeVolumeControlCheckBox</value>
@@ -598,34 +602,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;IsAlternativeVolumeControlCheckBox.ZOrder" xml:space="preserve">
-    <value>3</value>
-  </data>
-  <data name="MuteOnScrollLockCheckBox.AutoSize" type="System.Boolean, mscorlib">
-    <value>True</value>
-  </data>
-  <data name="MuteOnScrollLockCheckBox.Location" type="System.Drawing.Point, System.Drawing">
-    <value>7, 184</value>
-  </data>
-  <data name="MuteOnScrollLockCheckBox.Size" type="System.Drawing.Size, System.Drawing">
-    <value>320, 19</value>
-  </data>
-  <data name="MuteOnScrollLockCheckBox.TabIndex" type="System.Int32, mscorlib">
-    <value>11</value>
-  </data>
-  <data name="MuteOnScrollLockCheckBox.Text" xml:space="preserve">
-    <value>Mute при нажатии ScrollLock (с зажатым CapsLock)</value>
-  </data>
-  <data name="&gt;&gt;MuteOnScrollLockCheckBox.Name" xml:space="preserve">
-    <value>MuteOnScrollLockCheckBox</value>
-  </data>
-  <data name="&gt;&gt;MuteOnScrollLockCheckBox.Type" xml:space="preserve">
-    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
-  </data>
-  <data name="&gt;&gt;MuteOnScrollLockCheckBox.Parent" xml:space="preserve">
-    <value>$this</value>
-  </data>
-  <data name="&gt;&gt;MuteOnScrollLockCheckBox.ZOrder" xml:space="preserve">
-    <value>7</value>
+    <value>2</value>
   </data>
   <data name="label2.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -655,7 +632,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;label2.ZOrder" xml:space="preserve">
-    <value>2</value>
+    <value>1</value>
   </data>
   <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
     <value>True</value>
@@ -667,7 +644,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>7, 15</value>
   </data>
   <data name="$this.ClientSize" type="System.Drawing.Size, System.Drawing">
-    <value>436, 255</value>
+    <value>476, 274</value>
   </data>
   <data name="$this.Icon" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>

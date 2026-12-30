@@ -10,13 +10,13 @@ namespace VolumeControl
     /// </summary>
     internal static class MediaKeys
     {
-        public const byte VolumeMute = 0xAE;
-        public const byte VolumeDown = 0xAD;
-        public const byte VolumeUp = 0xAF;
-        public const byte MediaNextTrack = 0xB0;
-        public const byte MediaPrevTrack = 0xB1;
-        public const byte MediaStop = 0xB2;
-        public const byte MediaPlayPause = 0xB3;
+        public const byte VolumeMute = (byte)Keys.VolumeMute;      // 0xAD
+        public const byte VolumeDown = (byte)Keys.VolumeDown;      // 0xAE
+        public const byte VolumeUp = (byte)Keys.VolumeUp;        // 0xAF
+        public const byte MediaNextTrack = (byte)Keys.MediaNextTrack;  // 0xB0
+        public const byte MediaPrevTrack = (byte)Keys.MediaPreviousTrack;  // 0xB1
+        public const byte MediaStop = (byte)Keys.MediaStop;       // 0xB2
+        public const byte MediaPlayPause = (byte)Keys.MediaPlayPause;  // 0xB3
 
         private const uint INPUT_KEYBOARD = 1;
         private const uint KEYEVENTF_EXTENDEDKEY = 0x1;
