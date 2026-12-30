@@ -46,5 +46,17 @@ namespace VolumeControl.Properties {
                 this["IsAlternativeVolumeControl"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool MuteOnScrollLock {
+            get {
+                return ((bool)(this["MuteOnScrollLock"]));
+            }
+            set {
+                this["MuteOnScrollLock"] = value;
+            }
+        }
     }
 }

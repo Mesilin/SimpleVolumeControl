@@ -1,96 +1,291 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Windows.Forms;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using Gma.System.MouseKeyHook;
 using System.Threading;
+using System.Windows.Forms;
+using Gma.System.MouseKeyHook;
 
 namespace VolumeControl
 {
-    internal class Program
-    {                                                                                                                       
+    internal static class Program
+    {
+        // ВАЖНО: хук держим в статическом поле всё время работы.
+        // MouseKeyHook при Dispose выключает нативный хук, а если его соберёт GC раньше времени —
+        // часть подписок молча отваливается (например, стрелки перестают работать, а колесо — нет).
+        private static IKeyboardMouseEvents _globalEvents;
+        private static IntPtr _keyboardHookId = IntPtr.Zero;
+        private static LowLevelKeyboardProc _keyboardHookProc; // делегат живёт всё приложение (иначе GC)
+        private static Semaphore _singleInstanceLock;          // должен жить всё приложение!
+
+        [STAThread]
         private static void Main()
         {
-            using var sem = new Semaphore(1, 1, "SimpleMouseVolumeControl");
-            if (sem.WaitOne(0))
+            // ВАЖНО: семафор нельзя отдавать using/Dispose до конца работы приложения —
+            // иначе вторая копия сможет запуститься параллельно.
+            _singleInstanceLock = new Semaphore(1, 1, "SimpleMouseVolumeControl");
+            if (!_singleInstanceLock.WaitOne(0))
             {
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Do();
-                Application.Run(new SettingsForm2());
+                MessageBox.Show("Программа уже запущена.", "SimpleVolumeControl",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
-            else
-                MessageBox.Show("Программа уже запущена.");
+
+            AppLog.Info($"Старт. Версия {FileVersion()}, PID {Environment.ProcessId}");
+
+            // Любое непойманное исключение раньше молча убивало процесс (поэтому «исчезает из трея»).
+            // Теперь пишем в лог и решаем: UI-исключения терпим, фоновые — выходим осознанно.
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) =>
+                AppLog.Error("Необработанное исключение в потоке UI (приложение продолжит работу)", e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                AppLog.Error($"Критическое исключение, процесс завершится ({e.IsTerminating})",
+                    e.ExceptionObject as Exception);
+
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            StartHooks();
+            Application.Run(new SettingsForm2());
+
+            StopHooks();
+            AppLog.Info("Корректный выход из приложения.");
         }
 
-        #region перехват нажатия ScrollLock
-        private const int WM_WH_KEYBOARD_LL = 13;
-        private const int WM_KEYDOWN = 0x0100;
-
-		//private static readonly LowLevelKeyboardProc Proc = HookCallback;
-		private static IntPtr _hookId = IntPtr.Zero;
-		
-		/// <summary>
-		/// Перехват нажатия кнопки на клавиатуре
-		/// </summary>
-		/// <param name="proc"></param>
-		/// <returns></returns>
-		private static IntPtr SetHook(LowLevelKeyboardProc proc)
+        private static string FileVersion()
         {
-            using var curProcess = Process.GetCurrentProcess();
-            using var curModule = curProcess.MainModule;
-            return SetWindowsHookEx(WM_WH_KEYBOARD_LL, proc, GetModuleHandle(curModule.ModuleName), 0);
+            try
+            {
+                return FileVersionInfo.GetVersionInfo(Application.ExecutablePath).FileVersion ?? "?";
+            }
+            catch
+            {
+                return "?";
+            }
         }
+
+        #region Подписка на события
+
+        private static void StartHooks()
+        {
+            try
+            {
+                // Единый экземпляр глобальных событий для всех подписок (см. комментарий к полю).
+                _globalEvents = Hook.GlobalEvents();
+                _globalEvents.MouseWheelExt += OnMouseWheel;   // громкость колесом при зажатом CapsLock
+                _globalEvents.MouseDownExt += OnMouseDown;     // пауза средней кнопкой / трек ЛКМ-ПКМ
+
+                // Стрелочные последовательности (вниз->вверх = пауза, право+лево / лево+право = трек).
+                // Реализованы СВОИМ состоянием на KeyDown/KeyUp, а не чужим OnCombination:
+                // - у библиотечного Combination есть баг в GetHashCode (Chord.cs), из-за которого
+                //   двухклавишные комбинации иногда не срабатывают;
+                // - OnCombination глушит обычные одиночные нажатия стрелок.
+                _globalEvents.KeyDown += OnKeyDown;
+                _globalEvents.KeyUp += OnKeyUp;
+
+                // Отдельный низкоуровневый клавиатурный хук остаётся только для ScrollLock -> Mute
+                // (MouseKeyHook не отдаёт события Lock-клавиш в KeyDown).
+                if (Properties.Settings.Default.MuteOnScrollLock)
+                    InstallKeyboardHook();
+
+                AppLog.Info("Хуки установлены.");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Не удалось установить хуки", ex);
+            }
+        }
+
+        private static void StopHooks()
+        {
+            UninstallKeyboardHook();
+            _globalEvents?.Dispose();
+            _globalEvents = null;
+        }
+
+        #region Стрелочные последовательности и сочетания (состояние на KeyDown/KeyUp)
+
+        // Как это работает:
+        //  - «Стрелка вниз, затем сразу вверх» (интервал <= ArrowSequenceWindowMs) -> Play/Pause.
+        //    Это именно ПОСЛЕДОВАТЕЛЬНОСТЬ, а не сочетание: одиночная «вниз» не трогается,
+        //    поэтому текст/игра не ломаются.
+        //  - Право+Лево и Лево+Право — СОЧЕТАНИЯ (обе удерживаются одновременно) -> Next/Prev.
+        //    Одиночные стрелки при этом проходят насквозь.
+        private const int ArrowSequenceWindowMs = 300;
+
+        private static readonly Stopwatch ArrowTimer = new();
+        private static Keys _lastArrowDown = Keys.None;
+
+        private static void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.Down:
+                    // запоминаем момент нажатия; само нажатие НЕ глушим
+                    _lastArrowDown = Keys.Down;
+                    ArrowTimer.Restart();
+                    return;
+
+                case Keys.Up:
+                    if (_lastArrowDown == Keys.Down && ArrowTimer.ElapsedMilliseconds <= ArrowSequenceWindowMs)
+                    {
+                        _lastArrowDown = Keys.None;
+                        Safe(MediaKeys.MediaPlayPause, "Down->Up -> Play/Pause");
+                        e.Handled = true; // глушим только завершение последовательности
+                    }
+                    return;
+
+                case Keys.Left when IsKeyDown(Keys.Right):
+                    Safe(MediaKeys.MediaNextTrack, "Right+Left -> Next");
+                    e.Handled = true;
+                    return;
+
+                case Keys.Right when IsKeyDown(Keys.Left):
+                    Safe(MediaKeys.MediaPrevTrack, "Left+Right -> Prev");
+                    e.Handled = true;
+                    return;
+            }
+        }
+
+        private static void OnKeyUp(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == _lastArrowDown)
+                _lastArrowDown = Keys.None;
+        }
+
+        #endregion
+
+        private static void Safe(byte vk, string description)
+        {
+            try
+            {
+                MediaKeys.Press(vk);
+                AppLog.Info($"Действие: {description}");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error($"Действие {description} завершилось ошибкой", ex);
+            }
+        }
+
+        #endregion
+
+        #region Мышь
+
+        private static void OnMouseDown(object sender, MouseEventExtArgs e)
+        {
+            if (!IsCapsDown())
+                return;
+
+            switch (e.Button)
+            {
+                case MouseButtons.Middle:
+                    Safe(MediaKeys.MediaPlayPause, "Middle -> Play/Pause");
+                    break;
+                case MouseButtons.Left:
+                    Safe(MediaKeys.MediaNextTrack, "Left -> Next");
+                    break;
+                case MouseButtons.Right:
+                    Safe(MediaKeys.MediaPrevTrack, "Right -> Prev");
+                    break;
+                default:
+                    return; // боковые X-кнопки и прочее не трогаем
+            }
+
+            MediaKeys.TurnOffCapsLockIfOn();
+            e.Handled = true;
+        }
+
+        private static void OnMouseWheel(object sender, MouseEventExtArgs e)
+        {
+            if (!IsCapsDown())
+                return;
+
+            e.Handled = true;
+            try
+            {
+                if (Properties.Settings.Default.IsAlternativeVolumeControl)
+                {
+                    // Прямое управление endpoint-громкостью (IMMDevice API)
+                    int current = WindowsSystemAudio.GetVolume();
+                    if (current < 0)
+                        AppLog.Error("GetVolume вернул -1: аудио-устройство недоступно");
+                    else
+                        WindowsSystemAudio.SetVolume(Math.Clamp(current + (e.Delta > 0 ? 3 : -3), 0, 100));
+                }
+                else
+                {
+                    // Стандартный системный оверлей Windows
+                    MediaKeys.Press(e.Delta > 0 ? MediaKeys.VolumeUp : MediaKeys.VolumeDown);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Ошибка регулировки громкости", ex);
+            }
+
+            MediaKeys.TurnOffCapsLockIfOn();
+        }
+
+        #endregion
+
+        #region Клавиатурный хук (ScrollLock -> Mute при зажатом CapsLock)
+
+        private const int WH_KEYBOARD_LL = 13;
+        private const int WM_KEYDOWN = 0x0100;
+        private const int WM_SYSKEYDOWN = 0x0104;
 
         private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
-        /// <summary>
-        /// Перехват нажатия кнопки на клавиатуре
-        /// </summary>
-        /// <param name="nCode"></param>
-        /// <param name="wParam"></param>
-        /// <param name="lParam"></param>
-        /// <returns></returns>
+        private static void InstallKeyboardHook()
+        {
+            // Делегат ОБЯЗАТЕЛЬНО держим в статическом поле: если его соберёт GC,
+            // Windows вызовет метод по «висячему» указателю — недетерминированный краш.
+            _keyboardHookProc = HookCallback;
+            using var curProcess = Process.GetCurrentProcess();
+            using var curModule = curProcess.MainModule;
+            _keyboardHookId = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardHookProc,
+                GetModuleHandle(curModule.ModuleName), 0);
+            if (_keyboardHookId == IntPtr.Zero)
+                AppLog.Error($"SetWindowsHookEx не удалась, Win32Error={Marshal.GetLastWin32Error()}");
+        }
+
+        private static void UninstallKeyboardHook()
+        {
+            if (_keyboardHookId != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_keyboardHookId);
+                _keyboardHookId = IntPtr.Zero;
+            }
+        }
+
         private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
-			if (Keyboard.IsKeyDown(Keys.CapsLock) && (nCode >= 0) && (wParam == (IntPtr)WM_KEYDOWN))
+            // Обработчик низкоуровневого хука обязан быть быстрым и никогда не бросать исключений.
+            if (nCode >= 0 && IsCapsDown() &&
+                (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
             {
-                var vkCode = Marshal.ReadInt32(lParam);
-                byte action=0;
-                
-                switch ((Keys)vkCode)
-                {
-                    case Keys.Right:
-	                    action = (byte)Keys.MediaNextTrack;
-                        break;
-                    case Keys.Left:
-                        action= (byte)Keys.MediaPreviousTrack;
-                        break;
-                    case Keys.Up:
-	                    action = (byte)Keys.MediaPlayPause;
-                        break;
-                    case Keys.Down:
-	                    action = (byte)Keys.MediaStop;
-                        break;
-				}
+                Keys vkCode = (Keys)Marshal.ReadInt32(lParam);
+                // Только ScrollLock -> Mute (настраиваемая опция). Стрелки обрабатывает
+                // управляемый KeyDown выше — два перехватчика одних и тех же клавиш конфликтуют.
+                byte action = vkCode == Keys.Scroll ? MediaKeys.VolumeMute : (byte)0;
 
                 if (action != 0)
                 {
-	                keybd_event(action, 0, 0, 0);
-	                PreventCaps();
+                    MediaKeys.Press(action);
+                    MediaKeys.TurnOffCapsLockIfOn();
+                    return (IntPtr)1; // гасим исходное нажатие
                 }
-
-                return (IntPtr)1;
-			}
-            return CallNextHookEx(_hookId, nCode, wParam, lParam);
+            }
+            return CallNextHookEx(_keyboardHookId, nCode, wParam, lParam);
         }
 
         [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
 
-        //[DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        //private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
 
         [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
@@ -98,208 +293,19 @@ namespace VolumeControl
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr GetModuleHandle(string lpModuleName);
 
+        #endregion
+
+        #region Состояние клавиш
+
         [DllImport("user32.dll")]
-        static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, int dwExtraInfo);
+        private static extern short GetKeyState(int nVirtKey);
 
-        #endregion перехват нажатия ScrollLock
+        /// <summary>CapsLock физически удержан (а не просто включён как переключатель).</summary>
+        private static bool IsCapsDown() => IsKeyDown(Keys.CapsLock);
 
-        static IKeyboardMouseEvents _keyboardMouseEvents;
+        /// <summary>Клавиша физически удержана в данный момент.</summary>
+        private static bool IsKeyDown(Keys key) => (GetKeyState((int)key) & 0x8000) != 0;
 
-        public static void Do()
-        {
-
-            //Play\Pause по нажатию ScrollLock
-            //_hookId = SetHook(Proc);
-
-            _keyboardMouseEvents = Hook.GlobalEvents();
-            _keyboardMouseEvents.MouseWheelExt += KeyboardMouseEvents_MouseWheelExt; //звук колесом мыши при зажатом капсе
-            _keyboardMouseEvents.MouseDownExt += KeyboardMouseEvents_MouseDownExt;//Выкл. звук при нажатии на колесо мыши с зажатым капсом
-
-            //keyboardMouseEvents.KeyDown += KeyboardMouseEvents_KeyDown;
-
-            //Последовательность нажатий
-            //var map = new Dictionary<Sequence, Action>
-            //{
-            //    //{Sequence.FromString("Control+Z,B"), Console.WriteLine},
-            //    //{Sequence.FromString("Control+Z,Z"), Console.WriteLine},
-            //    {Sequence.FromString("CapsLock,CapsLock"), () => keybd_event((byte)Keys.MediaNextTrack, 0, 0, 0)}
-            //};
-
-            //keyboardMouseEvents.OnSequence(map);
-
-            //Комбинация нажатий
-            var map = new Dictionary<Combination, Action>
-            {
-                //Specify which key combinations to detect and action - what to do if detected.
-                //You can create a key combinations directly from string or ...
-                //{Combination.FromString("A+B+C"), () => Debug.WriteLine(":-)")},
-                //... or alternatively you can use builder methods
-                //{Combination.TriggeredBy(Keys.F).With(Keys.E).With(Keys.D), () => Debug.WriteLine(":-D")},
-                //{Combination.TriggeredBy(Keys.Left).With(Keys.CapsLock), () => keybd_event((byte)Keys.MediaPreviousTrack, 0, 0, 0)},
-                {Combination.TriggeredBy(Keys.Right).With(Keys.Left), () =>
-	                {
-		                //keybd_event((byte)Keys.MediaNextTrack, 0, 0, 0);
-		                keybd_event(0x000000B0, 0, 0, 0);
-					}
-				},
-				{Combination.TriggeredBy(Keys.Left).With(Keys.Right), () =>
-					{
-						//keybd_event((byte)Keys.MediaPreviousTrack, 0, 0, 0);
-						keybd_event(0x000000B1, 0, 0, 0);
-					}
-				},
-				{Combination.TriggeredBy(Keys.Up).With(Keys.Down), () =>
-					{
-						//keybd_event((byte)Keys.MediaPlayPause, 0, 0, 0);
-						keybd_event(0x000000B3, 0, 0, 0);
-					}
-				},
-                //{Combination.FromString("Alt+A"), () => Debug.WriteLine(":-P")},
-                //{Combination.FromString("Control+Shift+Z"), () => Debug.WriteLine(":-/")},
-                //{Combination.FromString("Escape"), quit}
-            };
-            _keyboardMouseEvents.OnCombination(map);
-        }
-
-		//Перехват нажатий кнопок мыши
-		//private static void KeyboardMouseEvents_KeyDown(object sender, KeyEventArgs e)
-		//{
-		//    if (!Keyboard.IsKeyDown(Keys.CapsLock))
-		//        return;
-		//    switch (e.KeyCode)
-		//    {
-		//        case Keys.Up:
-		//            keybd_event((byte)Keys.VolumeUp, 0, 0, 0);
-		//            break;
-		//        case Keys.Down:
-		//            keybd_event((byte)Keys.VolumeDown, 0, 0, 0);
-		//            break;
-		//        case Keys.Left:
-		//            keybd_event((byte)Keys.MediaPreviousTrack, 0, 0, 0);
-		//            break;
-		//        case Keys.Right:
-		//            keybd_event((byte)Keys.MediaNextTrack, 0, 0, 0);
-		//            break;
-		//    }
-
-		//    e.SuppressKeyPress = true;
-		//    //e.Handled = true;
-		//    PreventCaps();
-		//}
-
-		/// <summary>
-		/// Перехват нажатий кнопок мыши
-		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="e"></param>
-		private static void KeyboardMouseEvents_MouseDownExt(object sender, MouseEventExtArgs e)
-        {
-	        if (!Keyboard.IsKeyDown(Keys.CapsLock))
-		        return;
-	        
-	        if (e.Button == MouseButtons.Left)
-	        {
-		        //keybd_event((byte)Keys.MediaNextTrack, 0, 0, 0);
-		        keybd_event(0x000000B0, 0, 0, 0);
-	        }
-	        if (e.Button == MouseButtons.Middle)
-	        {
-				//keybd_event((byte)Keys.MediaPlayPause, 0, 0, 0);
-				keybd_event(0x000000B3, 0, 0, 0);
-	        }
-		    PreventCaps();
-			e.Handled = true;
-		}
-
-		/// <summary>
-		/// Перехват прокрутки колесом мыши
-		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="e"></param>
-		private static void KeyboardMouseEvents_MouseWheelExt(object sender, MouseEventExtArgs e)
-        {
-            if (!Keyboard.IsKeyDown(Keys.CapsLock))
-                return;
-            e.Handled = true;
-
-            var isAlternative = Properties.Settings.Default.IsAlternativeVolumeControl;
-
-            int currentVolume = WindowsSystemAudio.GetVolume();
-            try
-            {
-                if (e.Delta > 0)
-                {
-                    if (isAlternative)
-                        WindowsSystemAudio.SetVolume(currentVolume + 3);
-                    else 
-                        keybd_event((byte)Keys.VolumeUp, 0, 0, 0);
-                }
-                else
-                {
-                    if (isAlternative)
-                        WindowsSystemAudio.SetVolume(currentVolume - 3);
-                    else
-                        keybd_event((byte)Keys.VolumeDown, 0, 0, 0);
-                }
-            }
-            catch
-            {
-                //
-            }
-
-            PreventCaps();
-        }
-
-        static void PreventCaps()
-        {
-            if (Control.IsKeyLocked(Keys.CapsLock)) // Checks Capslock is on
-            {
-                const int keyeventfExtendedkey = 0x1;
-                const int keyeventfKeyup = 0x2;
-                keybd_event(0x14, 0x45, keyeventfExtendedkey, 0);
-                keybd_event(0x14, 0x45, keyeventfExtendedkey | keyeventfKeyup, 0);
-            }
-        }
-        public abstract class Keyboard
-        {
-            [Flags]
-            private enum KeyStates
-            {
-                None = 0,
-                Down = 1,
-                Toggled = 2
-            }
-
-            [DllImport("user32.dll", CharSet = CharSet.Auto, ExactSpelling = true)]
-            private static extern short GetKeyState(int keyCode);
-
-            private static KeyStates GetKeyState(Keys key)
-            {
-                var state = KeyStates.None;
-
-                var retVal = GetKeyState((int)key);
-
-                //If the high-order bit is 1, the key is down
-                //otherwise, it is up.
-                if ((retVal & 0x8000) == 0x8000)
-                    state |= KeyStates.Down;
-
-                //If the low-order bit is 1, the key is toggled.
-                if ((retVal & 1) == 1)
-                    state |= KeyStates.Toggled;
-
-                return state;
-            }
-
-            public static bool IsKeyDown(Keys key)
-            {
-                return KeyStates.Down == (GetKeyState(key) & KeyStates.Down);
-            }
-
-            public static bool IsKeyToggled(Keys key)
-            {
-                return KeyStates.Toggled == (GetKeyState(key) & KeyStates.Toggled);
-            }
-        }
+        #endregion
     }
 }

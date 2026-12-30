@@ -6,7 +6,6 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Forms;
 using Microsoft.Win32.TaskScheduler;
-using Application = System.Windows.Forms.Application;
 using MessageBox = System.Windows.MessageBox;
 
 namespace VolumeControl
@@ -16,9 +15,10 @@ namespace VolumeControl
 		public SettingsForm2()
 		{
 			InitializeComponent();
-			var fileVersionInfo = FileVersionInfo.GetVersionInfo(Application.ExecutablePath);
-
-			Text = $"SimpleVolumeControl v. {fileVersionInfo.FileVersion} - Настройки";
+			// Версия берётся из Assembly, а не из файла exe: при запуске через
+			// dotnet VolumeControl.dll FileVersionInfo вернул бы версию dotnet.exe.
+			var version = Assembly.GetExecutingAssembly().GetName().Version;
+			Text = $"SimpleVolumeControl v. {version} - Настройки";
 			AutoRunCheckBox.Checked = Properties.Settings.Default.AutoRun;
 			IsAlternativeVolumeControlCheckBox.Checked = Properties.Settings.Default.IsAlternativeVolumeControl;
 
@@ -110,6 +110,7 @@ namespace VolumeControl
 		{
 			Properties.Settings.Default.IsAlternativeVolumeControl = IsAlternativeVolumeControlCheckBox.Checked;
 			Properties.Settings.Default.AutoRun = AutoRunCheckBox.Checked;
+			Properties.Settings.Default.MuteOnScrollLock = MuteOnScrollLockCheckBox.Checked;
 			if (Properties.Settings.Default.AutoRun)
 				CreateTask();
 			else

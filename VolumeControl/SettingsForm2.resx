@@ -464,10 +464,10 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;AutoRunCheckBox.ZOrder" xml:space="preserve">
-    <value>7</value>
+    <value>8</value>
   </data>
   <data name="SaveButton.Location" type="System.Drawing.Point, System.Drawing">
-    <value>268, 195</value>
+    <value>268, 220</value>
   </data>
   <data name="SaveButton.Size" type="System.Drawing.Size, System.Drawing">
     <value>75, 23</value>
@@ -488,10 +488,10 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;SaveButton.ZOrder" xml:space="preserve">
-    <value>6</value>
+    <value>7</value>
   </data>
   <data name="CancelButton_.Location" type="System.Drawing.Point, System.Drawing">
-    <value>349, 195</value>
+    <value>349, 220</value>
   </data>
   <data name="CancelButton_.Size" type="System.Drawing.Size, System.Drawing">
     <value>75, 23</value>
@@ -512,7 +512,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;CancelButton_.ZOrder" xml:space="preserve">
-    <value>5</value>
+    <value>6</value>
   </data>
   <data name="textBox1.Location" type="System.Drawing.Point, System.Drawing">
     <value>12, 38</value>
@@ -544,7 +544,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;textBox1.ZOrder" xml:space="preserve">
-    <value>4</value>
+    <value>5</value>
   </data>
   <data name="label1.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -571,7 +571,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;label1.ZOrder" xml:space="preserve">
-    <value>3</value>
+    <value>4</value>
   </data>
   <data name="IsAlternativeVolumeControlCheckBox.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -598,7 +598,34 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;IsAlternativeVolumeControlCheckBox.ZOrder" xml:space="preserve">
-    <value>2</value>
+    <value>3</value>
+  </data>
+  <data name="MuteOnScrollLockCheckBox.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="MuteOnScrollLockCheckBox.Location" type="System.Drawing.Point, System.Drawing">
+    <value>7, 184</value>
+  </data>
+  <data name="MuteOnScrollLockCheckBox.Size" type="System.Drawing.Size, System.Drawing">
+    <value>320, 19</value>
+  </data>
+  <data name="MuteOnScrollLockCheckBox.TabIndex" type="System.Int32, mscorlib">
+    <value>11</value>
+  </data>
+  <data name="MuteOnScrollLockCheckBox.Text" xml:space="preserve">
+    <value>Mute при нажатии ScrollLock (с зажатым CapsLock)</value>
+  </data>
+  <data name="&gt;&gt;MuteOnScrollLockCheckBox.Name" xml:space="preserve">
+    <value>MuteOnScrollLockCheckBox</value>
+  </data>
+  <data name="&gt;&gt;MuteOnScrollLockCheckBox.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;MuteOnScrollLockCheckBox.Parent" xml:space="preserve">
+    <value>$this</value>
+  </data>
+  <data name="&gt;&gt;MuteOnScrollLockCheckBox.ZOrder" xml:space="preserve">
+    <value>7</value>
   </data>
   <data name="label2.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -628,7 +655,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>$this</value>
   </data>
   <data name="&gt;&gt;label2.ZOrder" xml:space="preserve">
-    <value>1</value>
+    <value>2</value>
   </data>
   <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
     <value>True</value>
@@ -640,7 +667,7 @@ CapsLock + нажатие на колесо мыши: pause\play;
     <value>7, 15</value>
   </data>
   <data name="$this.ClientSize" type="System.Drawing.Size, System.Drawing">
-    <value>436, 230</value>
+    <value>436, 255</value>
   </data>
   <data name="$this.Icon" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>

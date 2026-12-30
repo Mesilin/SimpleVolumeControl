@@ -33,10 +33,16 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Удаление хуков и освобождение COM-объектов при выходе -->
     <Compile Remove="DetectCombinations.cs" />
     <Compile Remove="DetectSequences.cs" />
     <Compile Remove="LogKeys.cs" />
     <Compile Remove="QuickStart.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="SettingsForm2.resx">
+      <DependentUpon>SettingsForm2.cs</DependentUpon>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Remove="SettingsForm.ru.resx" />

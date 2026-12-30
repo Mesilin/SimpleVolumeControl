@@ -41,47 +41,80 @@ namespace VolumeControl
             int GetMasterVolumeLevelScalar(ref float pfLevel);
         }
 
+        /// <summary>
+        /// Освобождает COM-объекты (Marshal.ReleaseComObject), иначе конечные точки
+        /// аудиоподсистемы «держатся» до финализатора — потенциальная утечка при долгих сессиях.
+        /// </summary>
         internal static void SetVolume(int level)
         {
+            if (level < 0) level = 0;
+            if (level > 100) level = 100;
+
+            IMMDeviceEnumerator deviceEnumerator = null;
+            IMMDevice speakers = null;
+            object aepvObj = null;
             try
             {
-                IMMDeviceEnumerator deviceEnumerator = MMDeviceEnumeratorFactory.CreateInstance();
-                IMMDevice speakers;
+                deviceEnumerator = MMDeviceEnumeratorFactory.CreateInstance();
                 const int eRender = 0;
                 const int eMultimedia = 1;
-                deviceEnumerator.GetDefaultAudioEndpoint
-                                 (eRender, eMultimedia, out speakers);
-                object aepv_obj;
-                speakers.Activate(typeof(IAudioEndpointVolume).GUID, 0, IntPtr.Zero, out aepv_obj);
-                IAudioEndpointVolume aepv = (IAudioEndpointVolume)aepv_obj;
-                Guid ZeroGuid = new();
-                int res = aepv.SetMasterVolumeLevelScalar(level / 100f, ZeroGuid);
+                deviceEnumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out speakers);
+                speakers.Activate(typeof(IAudioEndpointVolume).GUID, 0, IntPtr.Zero, out aepvObj);
+                var aepv = (IAudioEndpointVolume)aepvObj;
+                aepv.SetMasterVolumeLevelScalar(level / 100f, Guid.Empty);
             }
-            catch
+            catch (Exception ex)
             {
-                //
+                AppLog.Error("SetVolume не удалась", ex);
+            }
+            finally
+            {
+                Release(aepvObj);
+                Release(speakers);
+                Release(deviceEnumerator);
             }
         }
 
         internal static int GetVolume()
         {
+            IMMDeviceEnumerator deviceEnumerator = null;
+            IMMDevice speakers = null;
+            object aepvObj = null;
             try
             {
                 float currentLevel = 0f;
-                IMMDeviceEnumerator deviceEnumerator = MMDeviceEnumeratorFactory.CreateInstance();
-                IMMDevice speakers;
+                deviceEnumerator = MMDeviceEnumeratorFactory.CreateInstance();
                 const int eRender = 0;
                 const int eMultimedia = 1;
                 deviceEnumerator.GetDefaultAudioEndpoint(eRender, eMultimedia, out speakers);
-                object aepv_obj;
-                speakers.Activate(typeof(IAudioEndpointVolume).GUID, 0, IntPtr.Zero, out aepv_obj);
-                IAudioEndpointVolume aepv = (IAudioEndpointVolume)aepv_obj;
-                int res = aepv.GetMasterVolumeLevelScalar(ref currentLevel);
-                return (int)(100 * currentLevel);  // Returned as an Integer 0 - 100
+                speakers.Activate(typeof(IAudioEndpointVolume).GUID, 0, IntPtr.Zero, out aepvObj);
+                var aepv = (IAudioEndpointVolume)aepvObj;
+                aepv.GetMasterVolumeLevelScalar(ref currentLevel);
+                return (int)(100 * currentLevel);  // 0 - 100
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("GetVolume не удалась", ex);
+                return -1;
+            }
+            finally
+            {
+                Release(aepvObj);
+                Release(speakers);
+                Release(deviceEnumerator);
+            }
+        }
+
+        private static void Release(object comObject)
+        {
+            if (comObject == null) return;
+            try
+            {
+                while (Marshal.ReleaseComObject(comObject) > 0) { }
             }
             catch
             {
-                return -1;
+                // объект мог быть уже освобождён RCW-ом
             }
         }
     }

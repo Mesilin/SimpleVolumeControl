@@ -40,6 +40,7 @@
 			textBox1 = new System.Windows.Forms.TextBox();
 			label1 = new System.Windows.Forms.Label();
 			IsAlternativeVolumeControlCheckBox = new System.Windows.Forms.CheckBox();
+			MuteOnScrollLockCheckBox = new System.Windows.Forms.CheckBox();
 			label2 = new System.Windows.Forms.Label();
 			contextMenuStrip1.SuspendLayout();
 			SuspendLayout();
@@ -106,6 +107,12 @@
 			IsAlternativeVolumeControlCheckBox.Name = "IsAlternativeVolumeControlCheckBox";
 			IsAlternativeVolumeControlCheckBox.UseVisualStyleBackColor = true;
 			// 
+			// MuteOnScrollLockCheckBox
+			// 
+			resources.ApplyResources(MuteOnScrollLockCheckBox, "MuteOnScrollLockCheckBox");
+			MuteOnScrollLockCheckBox.Name = "MuteOnScrollLockCheckBox";
+			MuteOnScrollLockCheckBox.UseVisualStyleBackColor = true;
+			// 
 			// label2
 			// 
 			resources.ApplyResources(label2, "label2");
@@ -115,7 +122,8 @@
 			// 
 			resources.ApplyResources(this, "$this");
 			AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-			Controls.Add(label2);
+			Controls.Add(MuteOnScrollLockCheckBox);
+                        Controls.Add(label2);
 			Controls.Add(IsAlternativeVolumeControlCheckBox);
 			Controls.Add(label1);
 			Controls.Add(textBox1);
@@ -142,6 +150,7 @@
         private System.Windows.Forms.ToolStripMenuItem showToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exitToolStripMenuItem;
         private System.Windows.Forms.CheckBox IsAlternativeVolumeControlCheckBox;
+        private System.Windows.Forms.CheckBox MuteOnScrollLockCheckBox;
 		private System.Windows.Forms.Label label2;
 	}
 }
