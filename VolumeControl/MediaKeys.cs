@@ -69,16 +69,13 @@ namespace VolumeControl
         [DllImport("user32.dll", SetLastError = true)]
         private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
-        /// <summary>
-        /// Полностью подавляет нажатие клавиши: Down + Up одним вызовом SendInput.
-        /// Для мультимедийных VK-кодов это безопасно — приложение-плеер получит корректное событие.
-        /// </summary>
-        public static void Press(byte vkCode)
+        public static void Press(byte vkCode, bool extended = true)
         {
+            uint downFlags = extended ? KEYEVENTF_EXTENDEDKEY : 0u;
             var inputs = new[]
             {
-                MakeKey(vkCode, KEYEVENTF_EXTENDEDKEY),
-                MakeKey(vkCode, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP),
+                MakeKey(vkCode, downFlags),
+                MakeKey(vkCode, downFlags | KEYEVENTF_KEYUP),
             };
             if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) != inputs.Length)
                 AppLog.Error($"SendInput(0x{vkCode:X2}) вернул ошибку, Win32Error={Marshal.GetLastWin32Error()}");
@@ -100,15 +97,5 @@ namespace VolumeControl
             }
         };
 
-        /// <summary>
-        /// Если CapsLock включён — выключает его (посылает реальный нажатие/отжатие клавиши).
-        /// Нужен, потому что колесо с CapsLock используется как «громкость», а toggled-состояние
-        /// CapsLock при этом мешало бы обычному набору текста.
-        /// </summary>
-        public static void TurnOffCapsLockIfOn()
-        {
-            if (Control.IsKeyLocked(Keys.CapsLock))
-                Press((byte)Keys.CapsLock);
-        }
     }
 }

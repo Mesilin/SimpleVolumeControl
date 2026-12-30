@@ -13,8 +13,6 @@ namespace VolumeControl
         // MouseKeyHook при Dispose выключает нативный хук, а если его соберёт GC раньше времени —
         // часть подписок молча отваливается (например, стрелки перестают работать, а колесо — нет).
         private static IKeyboardMouseEvents _globalEvents;
-        //private static IntPtr _keyboardHookId = IntPtr.Zero;
-        //private static LowLevelKeyboardProc _keyboardHookProc; // делегат живёт всё приложение (иначе GC)
         private static Semaphore _singleInstanceLock;          // должен жить всё приложение!
 
         [STAThread]
@@ -32,8 +30,7 @@ namespace VolumeControl
 
             AppLog.Info($"Старт. Версия {FileVersion()}, PID {Environment.ProcessId}");
 
-            // Любое непойманное исключение раньше молча убивало процесс (поэтому «исчезает из трея»).
-            // Теперь пишем в лог и решаем: UI-исключения терпим, фоновые — выходим осознанно.
+            // исключение пишем в лог и решаем: UI-исключения терпим, фоновые — выходим осознанно.
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) =>
                 AppLog.Error("Необработанное исключение в потоке UI (приложение продолжит работу)", e.Exception);
@@ -69,23 +66,15 @@ namespace VolumeControl
         {
             try
             {
+                CapsLockModifier.Install(); // до MouseKeyHook; хук живёт на UI-потоке
+                _globalEvents = Hook.GlobalEvents();
+
                 // Единый экземпляр глобальных событий для всех подписок (см. комментарий к полю).
                 _globalEvents = Hook.GlobalEvents();
                 _globalEvents.MouseWheelExt += OnMouseWheel;   // громкость колесом при зажатом CapsLock
                 _globalEvents.MouseDownExt += OnMouseDown;     // пауза средней кнопкой / трек ЛКМ-ПКМ
-
-                // Стрелочные последовательности (вниз->вверх = пауза, право+лево / лево+право = трек).
-                // Реализованы СВОИМ состоянием на KeyDown/KeyUp, а не чужим OnCombination:
-                // - у библиотечного Combination есть баг в GetHashCode (Chord.cs), из-за которого
-                //   двухклавишные комбинации иногда не срабатывают;
-                // - OnCombination глушит обычные одиночные нажатия стрелок.
                 _globalEvents.KeyDown += OnKeyDown;
                 _globalEvents.KeyUp += OnKeyUp;
-
-                //// Отдельный низкоуровневый клавиатурный хук остаётся только для ScrollLock -> Mute
-                //// (MouseKeyHook не отдаёт события Lock-клавиш в KeyDown).
-                //if (Properties.Settings.Default.MuteOnScrollLock)
-                //    InstallKeyboardHook();
 
                 AppLog.Info("Хуки установлены.");
             }
@@ -97,9 +86,9 @@ namespace VolumeControl
 
         private static void StopHooks()
         {
-            //UninstallKeyboardHook();
             _globalEvents?.Dispose();
             _globalEvents = null;
+            CapsLockModifier.Uninstall();
         }
 
         #region Стрелочные последовательности и сочетания (состояние на KeyDown/KeyUp)
@@ -176,7 +165,6 @@ namespace VolumeControl
             if (!IsCapsDown())
                 return;
 
-            e.Handled = true;
             switch (e.Button)
             {
                 case MouseButtons.Middle:
@@ -195,7 +183,8 @@ namespace VolumeControl
                     return; // боковые X-кнопки и прочее не трогаем
             }
 
-            MediaKeys.TurnOffCapsLockIfOn();
+            e.Handled = true;
+            CapsLockModifier.MarkUsed();
         }
 
         private static void OnMouseWheel(object sender, MouseEventExtArgs e)
@@ -204,6 +193,7 @@ namespace VolumeControl
                 return;
 
             e.Handled = true;
+            CapsLockModifier.MarkUsed();
             try
             {
                 if (Properties.Settings.Default.IsAlternativeVolumeControl)
@@ -226,74 +216,7 @@ namespace VolumeControl
                 AppLog.Error("Ошибка регулировки громкости", ex);
             }
 
-            MediaKeys.TurnOffCapsLockIfOn();
         }
-
-        #endregion
-
-        #region Клавиатурный хук (ScrollLock -> Mute при зажатом CapsLock)
-
-        //private const int WH_KEYBOARD_LL = 13;
-        //private const int WM_KEYDOWN = 0x0100;
-        //private const int WM_SYSKEYDOWN = 0x0104;
-
-        //private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
-
-        //private static void InstallKeyboardHook()
-        //{
-        //    // Делегат ОБЯЗАТЕЛЬНО держим в статическом поле: если его соберёт GC,
-        //    // Windows вызовет метод по «висячему» указателю — недетерминированный краш.
-        //    _keyboardHookProc = HookCallback;
-        //    using var curProcess = Process.GetCurrentProcess();
-        //    using var curModule = curProcess.MainModule;
-        //    _keyboardHookId = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardHookProc,
-        //        GetModuleHandle(curModule.ModuleName), 0);
-        //    if (_keyboardHookId == IntPtr.Zero)
-        //        AppLog.Error($"SetWindowsHookEx не удалась, Win32Error={Marshal.GetLastWin32Error()}");
-        //}
-
-        //private static void UninstallKeyboardHook()
-        //{
-        //    if (_keyboardHookId != IntPtr.Zero)
-        //    {
-        //        UnhookWindowsHookEx(_keyboardHookId);
-        //        _keyboardHookId = IntPtr.Zero;
-        //    }
-        //}
-
-        //private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
-        //{
-        //    // Обработчик низкоуровневого хука обязан быть быстрым и никогда не бросать исключений.
-        //    if (nCode >= 0 && IsCapsDown() &&
-        //        (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
-        //    {
-        //        Keys vkCode = (Keys)Marshal.ReadInt32(lParam);
-        //        // Только ScrollLock -> Mute (настраиваемая опция). Стрелки обрабатывает
-        //        // управляемый KeyDown выше — два перехватчика одних и тех же клавиш конфликтуют.
-        //        byte action = vkCode == Keys.Scroll ? MediaKeys.VolumeMute : (byte)0;
-
-        //        if (action != 0)
-        //        {
-        //            MediaKeys.Press(action);
-        //            MediaKeys.TurnOffCapsLockIfOn();
-        //            return (IntPtr)1; // гасим исходное нажатие
-        //        }
-        //    }
-        //    return CallNextHookEx(_keyboardHookId, nCode, wParam, lParam);
-        //}
-
-        //[DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        //private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
-
-        //[DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        //[return: MarshalAs(UnmanagedType.Bool)]
-        //private static extern bool UnhookWindowsHookEx(IntPtr hhk);
-
-        //[DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-        //private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
-
-        //[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        //private static extern IntPtr GetModuleHandle(string lpModuleName);
 
         #endregion
 
@@ -302,8 +225,10 @@ namespace VolumeControl
         [DllImport("user32.dll")]
         private static extern short GetKeyState(int nVirtKey);
 
-        /// <summary>CapsLock физически удержан (а не просто включён как переключатель).</summary>
-        private static bool IsCapsDown() => IsKeyDown(Keys.CapsLock);
+        /// <summary>
+        /// CapsLock удержан как модификатор
+        /// </summary>
+        private static bool IsCapsDown() => CapsLockModifier.IsHeld;
 
         /// <summary>Клавиша физически удержана в данный момент.</summary>
         private static bool IsKeyDown(Keys key) => (GetKeyState((int)key) & 0x8000) != 0;

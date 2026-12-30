@@ -133,5 +133,10 @@ namespace VolumeControl
         {
 
         }
+
+        private void AutoRunCheckBox_CheckedChanged(object sender, EventArgs e)
+        {
+
+        }
     }
 }

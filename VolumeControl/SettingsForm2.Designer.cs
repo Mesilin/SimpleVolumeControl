@@ -70,6 +70,7 @@
             resources.ApplyResources(AutoRunCheckBox, "AutoRunCheckBox");
             AutoRunCheckBox.Name = "AutoRunCheckBox";
             AutoRunCheckBox.UseVisualStyleBackColor = true;
+            AutoRunCheckBox.CheckedChanged += AutoRunCheckBox_CheckedChanged;
             // 
             // SaveButton
             // 

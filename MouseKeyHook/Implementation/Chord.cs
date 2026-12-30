@@ -60,16 +60,35 @@ namespace Gma.System.MouseKeyHook.Implementation
             if (obj is null) return false;
             if (ReferenceEquals(this, obj)) return true;
             if (obj.GetType() != GetType()) return false;
-            return Equals((Chord) obj);
+            return Equals((Chord)obj);
         }
 
+        //public override int GetHashCode()
+        //{
+        //    unchecked
+        //    {
+        //        return (_keys.Length + 13) ^
+        //               ((_keys.Length != 0 ? (int) _keys[0] ^ (int) _keys[_keys.Length - 1] : 0) * 397);
+        //    }
+        //}
+
+        //public override int GetHashCode()
+        //{
+        //    unchecked
+        //    {
+        //        var hash = 17;
+        //        foreach (var key in _keys)
+        //            hash = hash * 31 + (int)key;
+        //        return hash;
+        //    }
+        //}
+        
         public override int GetHashCode()
         {
-            unchecked
-            {
-                return (_keys.Length + 13) ^
-                       ((_keys.Length != 0 ? (int) _keys[0] ^ (int) _keys[_keys.Length - 1] : 0) * 397);
-            }
+            var hc = new HashCode();
+            //hc.Add(_keys.Length);//Длину отдельно домешивать не обязательно — она и так влияет через число итераций. Так ведь?
+            foreach (var k in _keys) hc.Add((int)k);
+            return hc.ToHashCode();
         }
     }
 }
